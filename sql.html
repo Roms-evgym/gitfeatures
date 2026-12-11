@@ -21,7 +21,7 @@ button{background:var(--ac);color:#fff;border:0;cursor:pointer;margin-right:6px}
 <header><b>☀ Sunday SQL</b><a href="index.html">← Hub</a></header>
 <main>
 <p class="mut">SQLite läuft im Browser (sql.js). Die Datei <code>db/sunday.sqlite</code> liegt im privaten Daten-Repo. Anmeldung über 🔑 im Hub (gleiches Token).</p>
-<div><button onclick="openDb()">Datenbank laden</button><button class="g" onclick="save()">In GitHub speichern</button><button class="g" onclick="mkUsers()">Tabelle „users" anlegen</button><span id="st" class="mut"></span></div>
+<div><button onclick="openDb()">Datenbank laden</button><button class="g" onclick="save()">In GitHub speichern</button><button class="g" onclick="mkUsers()">Tabelle „users" anlegen</button><button class="g" onclick="loadSchema()">Schema aus Repo laden</button><span id="st" class="mut"></span></div>
 <div id="tb"></div>
 <textarea id="sql" spellcheck="false">SELECT name, type FROM sqlite_master;</textarea>
 <button onclick="run()">Ausführen</button>
@@ -45,6 +45,7 @@ function tables(){const r=db.exec("SELECT name FROM sqlite_master WHERE type='ta
  $("tb").innerHTML=(r[0]?r[0].values:[]).map(([n])=>`<span class="chip" onclick="$('sql').value='SELECT * FROM &quot;${esc(n)}&quot; LIMIT 100;';run()">${esc(n)}</span>`).join("")}
 function run(){if(!db)return $("out").innerHTML='<p class="err">Erst „Datenbank laden".</p>';
  try{const res=db.exec($("sql").value);tables();$("out").innerHTML=res.length?res.map(t=>`<table><tr>${t.columns.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>${t.values.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</table>`).join(""):`<p class="mut">OK. ${db.getRowsModified()} Zeilen geändert. Zum Behalten „In GitHub speichern".</p>`}catch(e){$("out").innerHTML=`<p class="err">${esc(e.message)}</p>`}}
+async function loadSchema(){try{const r=await fetch(`https://api.github.com/repos/${ls("dr")}/contents/sql/schema.sql`,{headers:H("application/vnd.github.raw+json")});if(!r.ok)throw new Error("sql/schema.sql nicht lesbar ("+r.status+")");$("sql").value=await r.text();st("Schema geladen. Jetzt „Ausführen“.")}catch(e){$("out").innerHTML=`<p class="err">${esc(e.message)}</p>`}}
 function mkUsers(){$("sql").value="CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, github TEXT, rolle TEXT DEFAULT 'user');\nINSERT INTO users(name, github, rolle) VALUES ('Roms','Roms-evgym','admin');";run()}
 async function save(){try{if(!db)throw new Error("Nichts zu speichern.");const u=db.export();let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
  st("Speichere…");const r=await fetch(url(),{method:"PUT",headers:H("application/vnd.github+json"),body:JSON.stringify({message:"Update sunday.sqlite",content:btoa(s),sha})});const j=await r.json();
