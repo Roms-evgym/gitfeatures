@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunday Cloud</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#6b6b66;--card:#fff;--bd:#e4e3dc;--ac:#e8890c}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--fg:#f0efe9;--mut:#9a9990;--card:#201f1c;--bd:#33322d;--ac:#f5a623}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--bd);display:flex;gap:14px;align-items:center}header b{color:var(--ac);font-size:18px}header a{color:var(--fg);text-decoration:none}
+main{max-width:820px;margin:0 auto;padding:20px}
+input,select,textarea,button{font:inherit;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);padding:8px 10px;width:100%;margin:4px 0 10px}
+textarea{min-height:120px}button{background:var(--ac);color:#fff;border:0;cursor:pointer;width:auto;margin-right:6px}button.g{background:var(--card);color:var(--fg);border:1px solid var(--bd)}
+.m{margin:10px 0;padding:10px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--card);white-space:pre-wrap;word-wrap:break-word}
+.t{font-weight:600;color:var(--ac)}.mut{color:var(--mut)}.err{color:#c0392b}
+</style>
+</head>
+<body>
+<header><b>☀ Sunday Cloud</b><a href="index.html">← Hub</a></header>
+<main>
+<p class="mut">Sunday läuft als GitHub Action mit GitHub Models. Du stellst eine Aufgabe als Issue, die Action antwortet als Kommentar und öffnet bei Code-Änderungen einen Pull Request. Kein API-Key nötig.</p>
+<input id="rp" placeholder="owner/repo (muss Sunday-Workflow enthalten)">
+<select id="md"><option>openai/gpt-4.1</option><option>openai/gpt-4.1-mini</option><option>openai/gpt-4o</option></select>
+<input id="ti" placeholder="Titel der Aufgabe">
+<textarea id="bd" placeholder="Beschreibung. Mit Zeilen wie  file: sunday-hub/index.html  legst du Dateien als Kontext bei."></textarea>
+<button id="go">Aufgabe senden</button><button class="g" id="rf">Antworten laden</button><span id="st" class="mut"></span>
+<div id="log"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const ls=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ss=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}};
+$("rp").value=ls("dr")||"Roms-evgym/sunday-data";
+function add(c,t){const d=document.createElement("div");d.className="m "+(c||"");d.textContent=t;$("log").appendChild(d);return d}
+async function gh(p,o={}){if(!ss("tk"))throw new Error("Zuerst im Hub anmelden (🔑).");const r=await fetch("https://api.github.com"+p,{...o,headers:{Authorization:"Bearer "+ss("tk"),Accept:"application/vnd.github+json"}});const j=await r.json();if(!r.ok)throw new Error(r.status+" "+(j.message||""));return j}
+$("go").onclick=async()=>{try{const t=$("ti").value.trim();if(!t)throw new Error("Titel fehlt.");const repo=$("rp").value.trim();
+ const j=await gh(`/repos/${repo}/issues`,{method:"POST",body:JSON.stringify({title:t,body:`model: ${$("md").value}\n${$("bd").value}`,labels:["sunday"]})});
+ $("st").textContent=`Issue #${j.number} erstellt. Die Action braucht etwa 1 Minute.`;$("ti").value="";$("bd").value=""}catch(e){$("st").textContent="";add("err",e.message)}};
+$("rf").onclick=async()=>{try{$("log").innerHTML="";const repo=$("rp").value.trim();
+ const is=await gh(`/repos/${repo}/issues?labels=sunday&state=all&per_page=5`);
+ for(const i of is){add("t",`#${i.number} ${i.title}`);const cs=await gh(`/repos/${repo}/issues/${i.number}/comments`);
+  if(!cs.length)add("mut","Noch keine Antwort (Action läuft oder wartet).");cs.forEach(c=>add("",c.body))}}catch(e){add("err",e.message)}};
+</script>
+</body>
+</html>
