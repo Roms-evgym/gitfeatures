@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunday Login</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#6b6b66;--card:#fff;--bd:#e4e3dc;--ac:#e8890c}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--fg:#f0efe9;--mut:#9a9990;--card:#201f1c;--bd:#33322d;--ac:#f5a623}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--bd);display:flex;gap:14px;align-items:center}header b{color:var(--ac);font-size:18px}header a{color:var(--fg);text-decoration:none}
+main{max-width:460px;margin:0 auto;padding:24px 20px}
+input,select,button{font:inherit;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);padding:8px 10px;width:100%;margin:4px 0 10px}
+button{background:var(--ac);color:#fff;border:0;cursor:pointer}button.g{background:var(--card);color:var(--fg);border:1px solid var(--bd)}
+.mut{color:var(--mut)}.err{color:#c0392b}.ok{color:#2e8b57}h2{margin-top:28px}
+</style>
+</head>
+<body>
+<header><b>☀ Sunday Hub</b><a href="index.html">← Hub</a></header>
+<main>
+<h1>Anmelden</h1>
+<input id="u" placeholder="Benutzername" autocomplete="username">
+<input id="p" type="password" placeholder="Passwort" autocomplete="current-password">
+<button id="go">Anmelden</button><p id="m" class="mut"></p>
+<h2>Registrieren</h2>
+<p class="mut">Konten legt der Admin an. Mit deinem Wunschnamen öffnest du eine Anfrage auf GitHub (dafür brauchst du ein GitHub-Konto). Schreibe <b>kein Passwort</b> hinein. Der Admin schickt dir das Startpasswort privat.</p>
+<input id="r" placeholder="Wunsch-Benutzername">
+<button class="g" id="rq">Zugang beantragen</button>
+<script>
+const $=id=>document.getElementById(id);
+/*C*/
+const b2s=u=>{let s="";u.forEach(x=>s+=String.fromCharCode(x));return btoa(s)},s2b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function dk(pw,salt){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function seal(pw,obj){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await dk(pw,salt),new TextEncoder().encode(JSON.stringify(obj)));return{v:1,salt:b2s(salt),iv:b2s(iv),ct:b2s(new Uint8Array(ct))}}
+async function unseal(pw,f){const p=await crypto.subtle.decrypt({name:"AES-GCM",iv:s2b(f.iv)},await dk(pw,s2b(f.salt)),s2b(f.ct));return JSON.parse(new TextDecoder().decode(p))}
+/*E*/
+$("go").onclick=async()=>{const m=$("m");m.className="mut";m.textContent="Prüfe… (kann ein paar Sekunden dauern)";
+ try{const u=$("u").value.trim().toLowerCase();if(!/^[a-z0-9_-]{3,32}$/.test(u))throw new Error("Ungültiger Benutzername.");
+  const r=await fetch("auth/"+u+".json",{cache:"no-store"});if(!r.ok)throw new Error("Benutzername oder Passwort falsch.");
+  let d;try{d=await unseal($("p").value,await r.json())}catch(e){throw new Error("Benutzername oder Passwort falsch.")}
+  try{sessionStorage.setItem("tk",d.tk);sessionStorage.setItem("user",u);sessionStorage.setItem("role",d.role);localStorage.setItem("dr",d.dr)}catch(e){throw new Error("Browser-Speicher blockiert.")}
+  location.href="index.html"}catch(e){m.className="err";m.textContent=e.message}};
+$("rq").onclick=()=>{const n=$("r").value.trim().toLowerCase();if(!/^[a-z0-9_-]{3,32}$/.test(n))return alert("Name: 3–32 Zeichen, a–z, 0–9, _ oder -.");
+ window.open("https://github.com/Roms-evgym/Gitfeatures/issues/new?title="+encodeURIComponent("Zugang beantragen: "+n)+"&body="+encodeURIComponent("Benutzername: "+n+"\n(Kein Passwort hier eintragen.)"),"_blank")};
+</script>
+</body>
+</html>
