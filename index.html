@@ -22,7 +22,7 @@ pre{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:
 </style>
 </head>
 <body>
-<header><b>☀ Sunday Hub</b><nav><a href="#/">Übersicht</a><a href="#/new">+ Datenbank</a><a href="#/pdb/users">Benutzer</a><a href="sql.html">SQL</a><a href="#/sunday">Sunday AI</a><a href="#/add">+ Eintrag</a><a href="#/login">🔑</a></nav></header>
+<header><b>☀ Sunday Hub</b><nav><a href="#/">Übersicht</a><a href="#/new">+ Datenbank</a><a href="#/pdb/users">Benutzer</a><a href="sql.html">SQL</a><a href="sunday.html">Sunday Chat</a><a href="cloud.html">Sunday Cloud</a><a href="local.html">Sunday Lokal</a><a href="#/sunday">Sunday AI</a><a href="#/add">+ Eintrag</a><a href="#/login">🔑</a><a href="login.html" id="who">Anmelden</a><a href="accounts.html" id="acc" style="display:none">Konten</a></nav></header>
 <main id="app">Lade…</main>
 <script>
 let reg={pagesRepo:"Roms-evgym/Gitfeatures",items:[]};
@@ -70,9 +70,10 @@ async function repoView(id){const it=reg.items.find(i=>i.id===id&&i.type==="repo
  const a2="https://api.github.com/repos/"+it.repo;
  try{const files=await(await fetch(a2+"/contents")).json();document.getElementById("f").innerHTML=files.map(f=>`<div>${f.type==="dir"?"📁":"📄"} <a href="${esc(f.html_url)}" target="_blank" rel="noopener">${esc(f.name)}</a></div>`).join("")}catch(e){document.getElementById("f").textContent="Nicht ladbar."}
  try{const r=await fetch(a2+"/readme",{headers:{Accept:"application/vnd.github.raw"}});document.getElementById("r").textContent=r.ok?await r.text():"Kein README."}catch(e){document.getElementById("r").textContent="Nicht ladbar."}}
-function sunday(){const base=location.origin+location.pathname.replace(/[^/]*$/,"");
+async function loadCfg(){if(needLogin())return;try{const f=await api("config/sunday-ai.md");const el=document.getElementById("cfg");if(el)el.textContent=f?dec(f.content):"config/sunday-ai.md fehlt im Daten-Repo."}catch(e){const el=document.getElementById("cfg");if(el)el.textContent=e.message}}
+function sunday(){loadCfg();const base=location.origin+location.pathname.replace(/[^/]*$/,"");
  const p=`Du bist Sunday, eine Coding-KI. Lies den Index unter ${base}registry.json. Darin stehen öffentliche Datenbanken (JSON-Dateien relativ zu ${base}) und Repos (owner/name auf GitHub). Private Datenbanken liegen im Repo ${repoName()||"<dataRepo>"} unter db/*.json (Index: db/_index.json) und sind nur mit Token lesbar.`;
- app.innerHTML=`<h1>Sunday AI</h1><p>Einstiegs-URL für Sunday:</p><pre>${esc(base)}registry.json</pre><p>Prompt zum Kopieren:</p><pre id="p">${esc(p)}</pre><button onclick="navigator.clipboard.writeText(document.getElementById('p').textContent)">Kopieren</button><p class="mut">Für die privaten Daten bekommt Sunday ein eigenes Fine-grained Token mit nur Leserechten (Contents: Read) auf das Daten-Repo.</p>`}
+ app.innerHTML=`<h1>Sunday AI</h1><p>Einstiegs-URL für Sunday:</p><pre>${esc(base)}registry.json</pre><p>Prompt zum Kopieren:</p><pre id="p">${esc(p)}</pre><button onclick="navigator.clipboard.writeText(document.getElementById('p').textContent)">Kopieren</button><h3>Anweisungen aus sunday-data</h3><pre id="cfg">Nur nach Login sichtbar (🔑).</pre><p class="mut">Für die privaten Daten bekommt Sunday ein eigenes Fine-grained Token mit nur Leserechten (Contents: Read) auf das Daten-Repo.</p>`}
 function add(){app.innerHTML=`<h1>Eintrag hinzufügen</h1><p class="mut">Erzeugt einen Eintrag für <code>sunday-hub/registry.json</code> (öffentliche Datenbank oder Repo).</p>
 <select id="ty"><option value="db">Datenbank (JSON-Datei)</option><option value="repo">GitHub-Repo</option></select>
 <input id="id" placeholder="id (z. B. kunden)"><input id="ti" placeholder="Titel"><input id="de" placeholder="Beschreibung">
@@ -80,6 +81,7 @@ function add(){app.innerHTML=`<h1>Eintrag hinzufügen</h1><p class="mut">Erzeugt
  document.getElementById("ed").href="https://github.com/"+reg.pagesRepo+"/edit/main/sunday-hub/registry.json"}
 function gen(){const v=i=>document.getElementById(i).value.trim(),t=v("ty"),o={type:t,id:v("id"),title:v("ti"),desc:v("de")};o[t==="db"?"file":"repo"]=v("sr");
  document.getElementById("o").textContent=JSON.stringify(o,null,2)+","}
+(()=>{const u=ss("user"),r=ss("role");if(u){const w=document.getElementById("who");w.textContent=u+" ("+r+") · Abmelden";w.onclick=e=>{e.preventDefault();try{sessionStorage.clear()}catch(x){}location.href="login.html"};if(r==="admin")document.getElementById("acc").style.display=""}})();
 addEventListener("hashchange",route);init();
 </script>
 </body>
