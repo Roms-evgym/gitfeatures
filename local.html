@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunday Lokal</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#6b6b66;--card:#fff;--bd:#e4e3dc;--ac:#e8890c}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--fg:#f0efe9;--mut:#9a9990;--card:#201f1c;--bd:#33322d;--ac:#f5a623}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--bd);display:flex;gap:10px;align-items:center;flex-wrap:wrap}header b{color:var(--ac);font-size:18px}header a{color:var(--fg);text-decoration:none}
+main{max-width:820px;margin:0 auto;padding:16px 20px}
+input,select,textarea,button{font:inherit;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);padding:6px 10px}
+button{background:var(--ac);color:#fff;border:0;cursor:pointer}button.g{background:var(--card);color:var(--fg);border:1px solid var(--bd)}
+.m{margin:10px 0;padding:10px 14px;border-radius:10px;white-space:pre-wrap;word-wrap:break-word;border:1px solid var(--bd);background:var(--card)}
+.du{border-color:var(--ac)}.sys{color:var(--mut);border-style:dashed;background:none;font-size:14px}.err{color:#c0392b}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.bar input{flex:1;min-width:140px}textarea{width:100%;min-height:80px}
+</style>
+</head>
+<body>
+<header><b>☀ Sunday Lokal</b><a href="index.html">← Hub</a><select id="md"></select><button id="ld">Modell laden</button><span id="st" class="mut" style="color:var(--mut)"></span></header>
+<main>
+<div class="m sys">Ein offenes Sprachmodell läuft direkt in deinem Browser (WebGPU). Kein API-Key, keine Daten verlassen dein Gerät. Beim ersten Laden werden 1–5 GB heruntergeladen und gespeichert. Die Qualität liegt deutlich unter großen Cloud-Modellen.</div>
+<div class="bar"><input id="rp" value="Roms-evgym/Gitfeatures" placeholder="owner/repo"><input id="pa" placeholder="Pfad, z. B. sunday-hub/index.html"><button class="g" id="rd">Datei lesen → Kontext</button><button class="g" id="sv">Letzten Codeblock speichern</button></div>
+<div id="log"></div>
+<textarea id="in" placeholder="Frage oder Coding-Aufgabe… (Strg+Enter sendet)"></textarea><br><button id="sd">Senden</button>
+</main>
+<script type="module">
+import * as webllm from "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/+esm";
+const $=id=>document.getElementById(id);
+const ss=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}};
+const enc=s=>btoa(unescape(encodeURIComponent(s))),dec=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,""))));
+const st=t=>$("st").textContent=t;
+function add(c,t){const d=document.createElement("div");d.className="m "+c;d.textContent=t;$("log").appendChild(d);d.scrollIntoView();return d}
+if(!navigator.gpu)add("sys err","WebGPU wird von diesem Browser nicht unterstützt. Nutze aktuelles Chrome oder Edge am Computer.");
+const ids=webllm.prebuiltAppConfig.model_list.map(m=>m.model_id).filter(i=>/q4f16_1|q4f32_1/.test(i)&&!/(70B|72B|32B|27B|14B|13B|9B|8B)/i.test(i));
+$("md").innerHTML=ids.map(i=>`<option>${i}</option>`).join("");
+const pref=ids.find(i=>/Qwen2\.5-Coder-1\.5B/.test(i));if(pref)$("md").value=pref;
+let engine;const msgs=[{role:"system",content:"Du bist Sunday, ein hilfreicher Coding-Assistent. Antworte auf Deutsch, knapp, und gib Code in Markdown-Codeblöcken aus."}];
+$("ld").onclick=async()=>{try{st("Starte…");engine=await webllm.CreateMLCEngine($("md").value,{initProgressCallback:p=>st(p.text)});st("Bereit")}catch(e){st("");add("sys err",e.message)}};
+$("sd").onclick=send;$("in").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))send()});
+async function send(){const t=$("in").value.trim();if(!t)return;if(!engine)return add("sys err","Bitte zuerst „Modell laden“.");$("in").value="";add("du",t);msgs.push({role:"user",content:t});
+ const d=add("sunday","…");let out="";try{const s=await engine.chat.completions.create({messages:msgs,stream:true,max_tokens:1500});
+  for await(const c of s){out+=c.choices[0]?.delta?.content||"";d.textContent=out}msgs.push({role:"assistant",content:out})}catch(e){d.textContent="Fehler: "+e.message;d.classList.add("err")}}
+async function gh(path,opt={}){const r=await fetch(`https://api.github.com/repos/${$("rp").value.trim()}/contents/${path}`,{...opt,headers:{Authorization:"Bearer "+ss("tk"),Accept:"application/vnd.github+json"}});
+ if(r.status===404)return null;const j=await r.json();if(!r.ok)throw new Error(r.status+" "+(j.message||""));return j}
+$("rd").onclick=async()=>{try{if(!ss("tk"))throw new Error("Zuerst im Hub anmelden (🔑).");const j=await gh($("pa").value.trim());if(!j||!j.content)throw new Error("Datei nicht gefunden.");
+ const txt=dec(j.content).slice(0,6000);msgs.push({role:"user",content:`Hier ist die Datei ${$("pa").value.trim()}:\n\`\`\`\n${txt}\n\`\`\``});add("sys","Datei im Kontext ("+txt.length+" Zeichen, max. 6000).")}catch(e){add("sys err",e.message)}};
+$("sv").onclick=async()=>{try{const last=[...msgs].reverse().find(m=>m.role==="assistant");const b=last&&[...last.content.matchAll(/```[\w-]*\n([\s\S]*?)```/g)].pop();if(!b)throw new Error("Kein Codeblock in der letzten Antwort.");
+ const path=$("pa").value.trim();if(!path||!ss("tk"))throw new Error("Pfad und Login nötig.");if(!confirm(`Schreiben nach ${$("rp").value}/${path}?\n\n${b[1].slice(0,400)}`))return;
+ const old=await gh(path);await gh(path,{method:"PUT",body:JSON.stringify({message:"Update via Sunday Lokal",content:enc(b[1]),sha:old?old.sha:undefined})});add("sys","Gespeichert: "+path)}catch(e){add("sys err",e.message)}};
+</script>
+</body>
+</html>
