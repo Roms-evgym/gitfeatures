@@ -1,0 +1,7 @@
+{
+  "pagesRepo": "Roms-evgym/Gitfeatures",
+  "items": [
+    { "type": "db", "id": "beispiel", "title": "Beispiel-Datenbank", "desc": "Kleine JSON-Tabelle als Demo.", "file": "data/beispiel.json" },
+    { "type": "repo", "id": "mein-projekt", "title": "Mein Projekt", "desc": "Ein GitHub-Repo als Unterseite.", "repo": "octocat/Hello-World" }
+  ]
+}
