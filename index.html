@@ -14,25 +14,52 @@ main{max-width:900px;margin:0 auto;padding:24px 20px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;color:inherit;text-decoration:none;display:block}
 .card:hover{border-color:var(--ac)}.tag{font-size:12px;color:var(--ac);text-transform:uppercase;letter-spacing:.05em}
-.mut{color:var(--mut)}input,select,textarea,button{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);width:100%;margin:4px 0 10px}
-button{width:auto;background:var(--ac);color:#fff;border:0;cursor:pointer}
+.mut{color:var(--mut)}input,select,button{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);width:100%;margin:4px 0 10px}
+button{width:auto;background:var(--ac);color:#fff;border:0;cursor:pointer}button.x{background:none;color:var(--mut);padding:2px 8px;margin:0}
 pre{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px;overflow:auto;white-space:pre-wrap}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--bd)}
-a{color:var(--ac)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row input{flex:1;min-width:120px}.err{color:#c0392b}a{color:var(--ac)}
 </style>
 </head>
 <body>
-<header><b>☀ Sunday Hub</b><nav><a href="#/">Übersicht</a><a href="#/sunday">Sunday AI</a><a href="#/add">+ Hinzufügen</a></nav></header>
+<header><b>☀ Sunday Hub</b><nav><a href="#/">Übersicht</a><a href="#/new">+ Datenbank</a><a href="#/pdb/users">Benutzer</a><a href="sql.html">SQL</a><a href="#/sunday">Sunday AI</a><a href="#/add">+ Eintrag</a><a href="#/login">🔑</a></nav></header>
 <main id="app">Lade…</main>
 <script>
-const FALLBACK={pagesRepo:"Roms-evgym/Gitfeatures",items:[]};
-let reg=FALLBACK;
+let reg={pagesRepo:"Roms-evgym/Gitfeatures",items:[]};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const app=document.getElementById("app");
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){return null}};
+const enc=s=>btoa(unescape(encodeURIComponent(s))),dec=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,""))));
+const repoName=()=>ls("dr")||reg.dataRepo||"";
+async function api(path,opt={}){const r=await fetch(`https://api.github.com/repos/${repoName()}/contents/${path}`,{...opt,headers:{Authorization:"Bearer "+ss("tk"),Accept:"application/vnd.github+json"}});
+ if(r.status===404)return null;const j=await r.json();if(!r.ok)throw new Error(r.status+" "+(j.message||""));return j}
+async function load(p){const f=await api(p);return f?{sha:f.sha,data:JSON.parse(dec(f.content))}:null}
+async function save(p,data,sha,msg){const r=await api(p,{method:"PUT",body:JSON.stringify({message:msg,content:enc(JSON.stringify(data,null,2)),sha})});if(!r)throw new Error("Repo nicht gefunden oder kein Schreibrecht")}
+const needLogin=()=>!ss("tk")||!repoName();
+const gate=()=>{app.innerHTML='<p>Bitte zuerst anmelden: <a href="#/login">🔑 Login</a></p>'};
 async function init(){try{reg=await(await fetch("registry.json",{cache:"no-store"})).json()}catch(e){}route()}
 function route(){const [,view,id]=(location.hash||"#/").split("/");
- ({"":home,undefined:home,repo:repoView,db:dbView,sunday:sunday,add:add}[view]||home)(decodeURIComponent(id||""))}
-function home(){app.innerHTML=`<h1>Unterseiten</h1><div class="grid">${reg.items.map(i=>`<a class="card" href="#/${i.type}/${encodeURIComponent(i.id)}"><span class="tag">${i.type==="db"?"Datenbank":"Repo"}</span><h3 style="margin:4px 0">${esc(i.title)}</h3><span class="mut">${esc(i.desc)}</span></a>`).join("")||'<p class="mut">Noch nichts da. Füge etwas hinzu.</p>'}</div>`}
+ ({"":home,undefined:home,repo:repoView,db:dbView,pdb:pdbView,new:newDb,login:login,sunday:sunday,add:add}[view]||home)(decodeURIComponent(id||""))}
+async function home(){app.innerHTML=`<h1>Unterseiten</h1><div class="grid">${reg.items.map(i=>`<a class="card" href="#/${i.type}/${encodeURIComponent(i.id)}"><span class="tag">${i.type==="db"?"Datenbank · öffentlich":"Repo"}</span><h3 style="margin:4px 0">${esc(i.title)}</h3><span class="mut">${esc(i.desc)}</span></a>`).join("")}<span id="priv" style="display:contents"></span></div>`;
+ if(needLogin())return;try{const ix=await load("db/_index.json");document.getElementById("priv").innerHTML=(ix?ix.data:[]).map(d=>`<a class="card" href="#/pdb/${encodeURIComponent(d.id)}"><span class="tag">Datenbank · privat</span><h3 style="margin:4px 0">${esc(d.title)}</h3><span class="mut">${esc(d.columns.join(", "))}</span></a>`).join("")}catch(e){document.getElementById("priv").innerHTML=`<p class="err">${esc(e.message)}</p>`}}
+function login(){app.innerHTML=`<h1>Login</h1><p class="mut">Private Daten liegen in einem privaten GitHub-Repo. Der Zugriff läuft über ein <b>Fine-grained Token</b> (nur dieses Repo, Contents: Read and write). Das Token bleibt nur in diesem Browser-Tab (sessionStorage) und wird nirgends hochgeladen.</p><input id="dr" placeholder="owner/repo (privates Daten-Repo)" value="${esc(repoName())}"><input id="tk" type="password" placeholder="github_pat_…"><button onclick="doLogin()">Anmelden</button> <button class="x" onclick="ss('tk',null);login()">Abmelden</button><p id="m" class="mut">${ss("tk")?"Angemeldet.":"Nicht angemeldet."}</p>`}
+async function doLogin(){ls("dr",document.getElementById("dr").value.trim());ss("tk",document.getElementById("tk").value.trim());const m=document.getElementById("m");
+ try{const r=await fetch("https://api.github.com/repos/"+repoName(),{headers:{Authorization:"Bearer "+ss("tk")}});if(!r.ok)throw new Error("Zugriff verweigert ("+r.status+")");m.textContent="Angemeldet bei "+repoName()}catch(e){ss("tk",null);m.className="err";m.textContent=e.message}}
+function newDb(){if(needLogin())return gate();app.innerHTML=`<h1>Neue Datenbank</h1><input id="n" placeholder="Name (z. B. kunden)"><input id="c" placeholder="Spalten, mit Komma getrennt (z. B. name, email, rolle)"><button onclick="mkDb()">Erstellen</button><p id="m" class="err"></p>`}
+async function mkDb(){const t=document.getElementById("n").value.trim(),id=t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),columns=document.getElementById("c").value.split(",").map(s=>s.trim()).filter(Boolean);
+ if(!id||!columns.length)return document.getElementById("m").textContent="Name und mindestens eine Spalte nötig.";
+ try{if(await api(`db/${id}.json`))throw new Error("Existiert schon.");await save(`db/${id}.json`,{columns,rows:[]},undefined,"Create db "+id);
+  const ix=await load("db/_index.json");await save("db/_index.json",[...(ix?ix.data:[]),{id,title:t,columns}],ix?.sha,"Index +"+id);location.hash="#/pdb/"+id}catch(e){document.getElementById("m").textContent=e.message}}
+let cur;
+async function pdbView(id){if(needLogin())return gate();app.innerHTML="Lade…";
+ try{let d=await load(`db/${id}.json`);if(!d&&id==="users"){await save("db/users.json",{columns:["name","github","rolle"],rows:[]},undefined,"Create users");const ix=await load("db/_index.json");await save("db/_index.json",[...(ix?ix.data:[]),{id:"users",title:"Benutzer",columns:["name","github","rolle"]}],ix?.sha,"Index +users");d=await load("db/users.json")}
+  if(!d)return app.innerHTML="<p>Datenbank nicht gefunden.</p>";cur={id,...d};drawP()}catch(e){app.innerHTML=`<p class="err">${esc(e.message)}</p>`}}
+function drawP(){const {columns:c,rows:r}=cur.data;app.innerHTML=`<h1>${esc(cur.id)} <span class="tag">privat</span></h1>${cur.id==="users"?'<p class="mut">Nur Profile und Rollen speichern, keine Passwörter.</p>':""}<input id="q" placeholder="Filtern…"><div class="wrap"><table><tr>${c.map(x=>`<th>${esc(x)}</th>`).join("")}<th></th></tr>${r.map((row,i)=>`<tr data-r="${esc(JSON.stringify(row).toLowerCase())}">${c.map(x=>`<td>${esc(row[x])}</td>`).join("")}<td><button class="x" onclick="delRow(${i})">✕</button></td></tr>`).join("")}</table></div><h3>Neue Zeile</h3><div class="row">${c.map((x,i)=>`<input id="f${i}" placeholder="${esc(x)}">`).join("")}<button onclick="addRow()">Hinzufügen</button></div><p id="m" class="err"></p>`;
+ document.getElementById("q").oninput=e=>document.querySelectorAll("tr[data-r]").forEach(t=>t.style.display=t.dataset.r.includes(e.target.value.toLowerCase())?"":"none")}
+async function persist(msg){try{await save(`db/${cur.id}.json`,cur.data,cur.sha,msg);cur.sha=(await load(`db/${cur.id}.json`)).sha;drawP()}catch(e){document.getElementById("m").textContent=e.message}}
+function addRow(){const row={};cur.data.columns.forEach((c,i)=>row[c]=document.getElementById("f"+i).value);cur.data.rows.push(row);persist("Add row")}
+function delRow(i){if(!confirm("Zeile löschen?"))return;cur.data.rows.splice(i,1);persist("Delete row")}
 async function dbView(id){const it=reg.items.find(i=>i.id===id&&i.type==="db");if(!it)return home();
  app.innerHTML=`<h1>${esc(it.title)}</h1><p class="mut">${esc(it.desc)} · <a href="${esc(it.file)}">Roh-JSON</a></p><input id="q" placeholder="Filtern…"><div class="wrap" id="t">Lade…</div>`;
  try{const rows=await(await fetch(it.file,{cache:"no-store"})).json();const cols=[...new Set(rows.flatMap(r=>Object.keys(r)))];
@@ -40,15 +67,15 @@ async function dbView(id){const it=reg.items.find(i=>i.id===id&&i.type==="db");i
   document.getElementById("q").oninput=draw;draw()}catch(e){document.getElementById("t").textContent="Fehler beim Laden: "+e.message}}
 async function repoView(id){const it=reg.items.find(i=>i.id===id&&i.type==="repo");if(!it)return home();
  app.innerHTML=`<h1>${esc(it.title)}</h1><p class="mut">${esc(it.desc)} · <a href="https://github.com/${esc(it.repo)}" target="_blank" rel="noopener">${esc(it.repo)}</a></p><h3>Dateien</h3><div id="f">Lade…</div><h3>README</h3><pre id="r">Lade…</pre>`;
- const api="https://api.github.com/repos/"+it.repo;
- try{const files=await(await fetch(api+"/contents")).json();document.getElementById("f").innerHTML=files.map(f=>`<div>${f.type==="dir"?"📁":"📄"} <a href="${esc(f.html_url)}" target="_blank" rel="noopener">${esc(f.name)}</a></div>`).join("")}catch(e){document.getElementById("f").textContent="Nicht ladbar."}
- try{const r=await fetch(api+"/readme",{headers:{Accept:"application/vnd.github.raw"}});document.getElementById("r").textContent=r.ok?await r.text():"Kein README."}catch(e){document.getElementById("r").textContent="Nicht ladbar."}}
+ const a2="https://api.github.com/repos/"+it.repo;
+ try{const files=await(await fetch(a2+"/contents")).json();document.getElementById("f").innerHTML=files.map(f=>`<div>${f.type==="dir"?"📁":"📄"} <a href="${esc(f.html_url)}" target="_blank" rel="noopener">${esc(f.name)}</a></div>`).join("")}catch(e){document.getElementById("f").textContent="Nicht ladbar."}
+ try{const r=await fetch(a2+"/readme",{headers:{Accept:"application/vnd.github.raw"}});document.getElementById("r").textContent=r.ok?await r.text():"Kein README."}catch(e){document.getElementById("r").textContent="Nicht ladbar."}}
 function sunday(){const base=location.origin+location.pathname.replace(/[^/]*$/,"");
- const p=`Du bist Sunday, eine Coding-KI. Lies den Index unter ${base}registry.json. Darin stehen alle Datenbanken (JSON-Dateien, relativ zu ${base}) und Repos (owner/name auf GitHub). Nutze sie als Kontext und Datenquelle für deine Codeänderungen.`;
- app.innerHTML=`<h1>Sunday AI</h1><p>Sunday bekommt eine einzige Einstiegs-URL, über die sie alles findet:</p><pre>${esc(base)}registry.json</pre><p>Prompt zum Kopieren:</p><pre id="p">${esc(p)}</pre><button onclick="navigator.clipboard.writeText(document.getElementById('p').textContent)">Kopieren</button>`}
-function add(){app.innerHTML=`<h1>Eintrag hinzufügen</h1><p class="mut">GitHub Pages ist statisch, deshalb erzeugt das Formular einen Eintrag, den du in <code>sunday-hub/registry.json</code> einfügst.</p>
+ const p=`Du bist Sunday, eine Coding-KI. Lies den Index unter ${base}registry.json. Darin stehen öffentliche Datenbanken (JSON-Dateien relativ zu ${base}) und Repos (owner/name auf GitHub). Private Datenbanken liegen im Repo ${repoName()||"<dataRepo>"} unter db/*.json (Index: db/_index.json) und sind nur mit Token lesbar.`;
+ app.innerHTML=`<h1>Sunday AI</h1><p>Einstiegs-URL für Sunday:</p><pre>${esc(base)}registry.json</pre><p>Prompt zum Kopieren:</p><pre id="p">${esc(p)}</pre><button onclick="navigator.clipboard.writeText(document.getElementById('p').textContent)">Kopieren</button><p class="mut">Für die privaten Daten bekommt Sunday ein eigenes Fine-grained Token mit nur Leserechten (Contents: Read) auf das Daten-Repo.</p>`}
+function add(){app.innerHTML=`<h1>Eintrag hinzufügen</h1><p class="mut">Erzeugt einen Eintrag für <code>sunday-hub/registry.json</code> (öffentliche Datenbank oder Repo).</p>
 <select id="ty"><option value="db">Datenbank (JSON-Datei)</option><option value="repo">GitHub-Repo</option></select>
-<input id="id" placeholder="id (kleingeschrieben, z. B. kunden)"><input id="ti" placeholder="Titel"><input id="de" placeholder="Beschreibung">
+<input id="id" placeholder="id (z. B. kunden)"><input id="ti" placeholder="Titel"><input id="de" placeholder="Beschreibung">
 <input id="sr" placeholder="Datei (data/kunden.json) oder Repo (owner/name)"><button onclick="gen()">Erzeugen</button><pre id="o"></pre><a id="ed" target="_blank" rel="noopener">registry.json auf GitHub bearbeiten</a>`;
  document.getElementById("ed").href="https://github.com/"+reg.pagesRepo+"/edit/main/sunday-hub/registry.json"}
 function gen(){const v=i=>document.getElementById(i).value.trim(),t=v("ty"),o={type:t,id:v("id"),title:v("ti"),desc:v("de")};o[t==="db"?"file":"repo"]=v("sr");
