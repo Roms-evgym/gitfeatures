@@ -1,5 +1,0 @@
-[
-  { "id": 1, "name": "Alpha", "status": "aktiv", "notiz": "Erster Eintrag" },
-  { "id": 2, "name": "Beta", "status": "geplant", "notiz": "Zweiter Eintrag" },
-  { "id": 3, "name": "Gamma", "status": "aktiv", "notiz": "Dritter Eintrag" }
-]
